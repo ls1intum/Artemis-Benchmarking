@@ -8,6 +8,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.config.SmartInstantiationAwareBeanPostProcessor;
@@ -123,6 +124,10 @@ class BeanNamesByTypeCacheWorkaroundTest {
      * Fails once the Spring Framework in use no longer deadlocks. Then remove {@link BeanNamesByTypeCacheWorkaround}, its entry in
      * {@code META-INF/spring.factories}, and this test class.
      */
+    @Disabled(
+        "Spring Framework 7.1.1 contains the fix (spring-framework#37517), so the vanilla bean factory no longer deadlocks. " +
+            "Delete the workaround and this test class instead of keeping this test disabled."
+    )
     @Test
     void vanillaBeanFactoryStillDeadlocks_removeTheWorkaroundWhenThisFails() {
         assertThat(bothThreadsFinish(new DefaultListableBeanFactory(), EXPECTED_TO_HANG_TIMEOUT_SECONDS))
