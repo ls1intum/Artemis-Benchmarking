@@ -18,6 +18,16 @@ public record ExamCreateDTO(
     Integer numberOfCorrectionRoundsInExam,
     CourseRef course
 ) {
+    /**
+     * Create the real exam used for the benchmark's four exercises.
+     *
+     * @param title name of the temporary exam
+     * @param courseId course that hosts the exam
+     * @param visibleDate when students can see the exam
+     * @param startDate initial start before preparation
+     * @param endDate initial end before preparation
+     * @return the request for creating the exam
+     */
     public static ExamCreateDTO forBenchmarking(
         String title,
         Long courseId,
