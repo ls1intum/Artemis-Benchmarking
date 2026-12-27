@@ -190,7 +190,7 @@ overrides:
   esbuild: 0.28.2
   express: 5.3.0
   fast-uri: 4.2.3
-  globals: 17.15.0
+  globals: 17.15.1
   lodash: 4.18.1
   lodash-es: 4.18.1
   minimatch@>=7.0.0 <11.0.10: 11.0.13
@@ -309,8 +309,8 @@ importers:
         specifier: 5.5.7
         version: 5.5.7(eslint-config-prettier@10.2.0(eslint@10.17.0(supports-color@8.1.1)))(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
       globals:
-        specifier: 17.15.0
-        version: 17.15.0
+        specifier: 17.15.1
+        version: 17.15.1
       husky:
         specifier: 9.1.7
         version: 9.1.7
@@ -2433,8 +2433,8 @@ packages:
     resolution: {integrity: sha512-mjC33OaVpvGP6fgQfG4IC/NdDnC50EgW0mTvOqMdW43l8UW7tU5iSUEhR8YgZ3z8lEiCCJKVocWcTmQgpnLIzw==}
     engines: {node: 20 || >=22}
 
-  globals@17.15.0:
-    resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
+  globals@17.15.1:
+    resolution: {integrity: sha512-F38EYmQkyFjZRJYF47oJBW7OrGX7bwqDeMJVty5FjcsaP7yxt32w+cx+4unNrLBwfkGTiyDu1S+cHj+/ZL+7gQ==}
     engines: {node: '>=18'}
 
   gradient-path@2.3.0:
@@ -5267,7 +5267,7 @@ snapshots:
       minimatch: 11.0.13
       path-scurry: 4.1.2
 
-  globals@17.15.0: {}
+  globals@17.15.1: {}
 
   gradient-path@2.3.0:
     dependencies:
