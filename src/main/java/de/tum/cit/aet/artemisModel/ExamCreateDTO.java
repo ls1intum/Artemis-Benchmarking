@@ -6,7 +6,7 @@ import java.time.ZonedDateTime;
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record ExamCreateDTO(
     String title,
-    boolean testExam,
+    ExamMode examMode,
     ZonedDateTime visibleDate,
     ZonedDateTime startDate,
     ZonedDateTime endDate,
@@ -25,6 +25,19 @@ public record ExamCreateDTO(
         ZonedDateTime startDate,
         ZonedDateTime endDate
     ) {
-        return new ExamCreateDTO(title, false, visibleDate, startDate, endDate, 180, 2 * 60 * 60, 4, false, 4, 1, new CourseRef(courseId));
+        return new ExamCreateDTO(
+            title,
+            ExamMode.REAL,
+            visibleDate,
+            startDate,
+            endDate,
+            180,
+            2 * 60 * 60,
+            4,
+            false,
+            4,
+            1,
+            new CourseRef(courseId)
+        );
     }
 }

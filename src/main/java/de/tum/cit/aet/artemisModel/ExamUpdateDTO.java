@@ -7,7 +7,7 @@ import java.time.ZonedDateTime;
 public record ExamUpdateDTO(
     Long id,
     String title,
-    boolean testExam,
+    ExamMode examMode,
     ZonedDateTime visibleDate,
     ZonedDateTime startDate,
     ZonedDateTime endDate,
@@ -43,7 +43,7 @@ public record ExamUpdateDTO(
         return new ExamUpdateDTO(
             exam.getId(),
             exam.getTitle(),
-            exam.isTestExam(),
+            exam.getExamMode(),
             exam.getVisibleDate(),
             exam.getStartDate(),
             exam.getEndDate(),

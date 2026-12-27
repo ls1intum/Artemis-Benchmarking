@@ -12,7 +12,7 @@ import java.util.Set;
 public class Exam extends DomainObject {
 
     private String title;
-    private boolean testExam;
+    private ExamMode examMode;
     private ZonedDateTime visibleDate;
     private ZonedDateTime startDate;
     private ZonedDateTime endDate;
@@ -54,12 +54,12 @@ public class Exam extends DomainObject {
         this.title = title;
     }
 
-    public boolean isTestExam() {
-        return testExam;
+    public ExamMode getExamMode() {
+        return examMode;
     }
 
-    public void setTestExam(boolean testExam) {
-        this.testExam = testExam;
+    public void setExamMode(ExamMode examMode) {
+        this.examMode = examMode;
     }
 
     public ZonedDateTime getVisibleDate() {
