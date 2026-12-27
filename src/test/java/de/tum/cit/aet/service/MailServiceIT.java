@@ -6,7 +6,8 @@ import static org.mockito.Mockito.*;
 
 import de.tum.cit.aet.IntegrationTest;
 import de.tum.cit.aet.config.Constants;
-import de.tum.cit.aet.domain.User;
+import de.tum.cit.aet.domain.*;
+import de.tum.cit.aet.util.ArtemisServer;
 import jakarta.mail.Multipart;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeBodyPart;
@@ -34,12 +35,35 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.spring6.SpringTemplateEngine;
 
 /**
  * Integration tests for {@link MailService}.
  */
 @IntegrationTest
 class MailServiceIT {
+
+    @Test
+    void quizEmailUsesDeliveryTimesWithoutExamStatistics(@Autowired SpringTemplateEngine engine) {
+        var simulation = new Simulation();
+        simulation.setName("Live quiz");
+        simulation.setMode(Simulation.Mode.LIVE_QUIZ);
+        simulation.setServer(ArtemisServer.LOCAL);
+        simulation.setNumberOfUsers(1);
+        var run = new SimulationRun();
+        run.setSimulation(simulation);
+        run.setId(1L);
+        var countdown = new LiveQuizResult.Latency(5321, 5321, 5321, 5321, 5321);
+        var due = new LiveQuizResult.Latency(321, 321, 321, 321, 321);
+        run.setLiveQuizResult(new LiveQuizResult(1, 2, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 5000, 2, countdown, due));
+        var context = new Context();
+        context.setVariable("run", run);
+        context.setVariable("subscriber", new ScheduleSubscriber());
+        context.setVariable("baseUrl", "http://localhost");
+        var body = engine.process("mail/subscriptionResultEmail", context);
+        assertThat(body).contains("Live quiz results", ">5321<", ">321<").doesNotContain("student exam");
+    }
 
     private static final String[] languages = {};
     private static final Pattern PATTERN_LOCALE_3 = Pattern.compile("([a-z]{2})-([a-zA-Z]{4})-([a-z]{2})");

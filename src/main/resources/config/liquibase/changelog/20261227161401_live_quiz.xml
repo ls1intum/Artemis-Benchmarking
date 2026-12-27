@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="20261227161401-01" author="krusche">
+        <addColumn tableName="simulation">
+            <column name="quiz_question_count" type="int"/>
+            <column name="quiz_duration_seconds" type="int"/>
+        </addColumn>
+        <addColumn tableName="simulation_run">
+            <column name="live_quiz_result" type="jsonb"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

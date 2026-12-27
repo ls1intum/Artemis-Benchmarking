@@ -16,7 +16,16 @@
       Server: <span th:text="${run.getSimulation().getServer()}">STAGING</span><br />
       Mode: <span th:text="${run.getSimulation().getMode()}">CREATE_COURSE_AND_EXAM</span><br />
     </p>
-    <div>
+    <div th:if="${run.liveQuizResult != null}" th:with="quiz=${run.liveQuizResult}">
+      <h4>Live quiz results</h4>
+      <p>
+        <strong th:text="${quiz.valid()}"></strong> of <span th:text="${quiz.expected()}"></span> students received a verified result.
+        <span th:text="${quiz.withinTenSeconds()}"></span> received it within ten seconds of countdown zero.
+      </p>
+      <p>From countdown zero (ms) · p50 <strong th:text="${quiz.fromCountdown().p50()}"></strong> · p95 <strong th:text="${quiz.fromCountdown().p95()}"></strong> · p99 <strong th:text="${quiz.fromCountdown().p99()}"></strong> · last <strong th:text="${quiz.fromCountdown().last()}"></strong></p>
+      <p>From the submission deadline (ms) · p50 <strong th:text="${quiz.fromDueDate().p50()}"></strong> · p95 <strong th:text="${quiz.fromDueDate().p95()}"></strong> · p99 <strong th:text="${quiz.fromDueDate().p99()}"></strong> · last <strong th:text="${quiz.fromDueDate().last()}"></strong></p>
+    </div>
+    <div th:if="${run.liveQuizResult == null}">
       <h4 style="margin-bottom: 0">Avg. response times:</h4>
       <p style="margin-left: 10px; margin-top: 5px">
         - total: <strong th:text="${result.avgTotal}">0 ms</strong><br />

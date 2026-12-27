@@ -6,6 +6,7 @@
         type="button"
         class="btn btn-link btn-sm me-3"
         (click)="openScheduleDialog()"
+        aria-label="Schedule simulation"
         ngbTooltip="Schedule"
         [disabled]="credentialsRequired()"
       >
@@ -16,6 +17,7 @@
         class="btn btn-link btn-sm p-0"
         (click)="deleteSimulation(deleteModal)"
         [disabled]="hasActiveRun()"
+        aria-label="Delete simulation"
         ngbTooltip="Delete"
       >
         <fa-icon [icon]="faTrashCan" class="text-danger"></fa-icon>
@@ -56,8 +58,12 @@
             Users: {{ simulation().numberOfUsers }}
           }
         </p>
-        <p class="mb-1">Commits: {{ simulation().numberOfCommitsAndPushesFrom }} - {{ simulation().numberOfCommitsAndPushesTo }}</p>
-        @if (simulation().mode !== Mode.CREATE_COURSE_AND_EXAM) {
+        @if (simulation().mode === Mode.LIVE_QUIZ) {
+          <p class="mb-1">{{ simulation().quizQuestionCount }} questions · {{ simulation().quizDurationSeconds }} s</p>
+        } @else {
+          <p class="mb-1">Commits: {{ simulation().numberOfCommitsAndPushesFrom }} - {{ simulation().numberOfCommitsAndPushesTo }}</p>
+        }
+        @if (simulation().mode !== Mode.CREATE_COURSE_AND_EXAM && simulation().mode !== Mode.LIVE_QUIZ) {
           <div class="flex-wrapper">
             <p class="mb-1">Course-ID: {{ simulation().courseId }}</p>
             @if (
@@ -125,7 +131,7 @@
     <button type="button" class="btn-close" aria-label="Close" (click)="modal.dismiss()"></button>
   </div>
   <div class="modal-body">
-    @if (simulation().mode === Mode.CREATE_COURSE_AND_EXAM) {
+    @if (simulation().mode === Mode.CREATE_COURSE_AND_EXAM || simulation().mode === Mode.LIVE_QUIZ) {
       <p>To perform a run of this simulation, you need to specify an Artemis Admin Account.</p>
     }
     @if (

@@ -70,6 +70,8 @@ public class SimulatedArtemisStudent extends SimulatedArtemisUser {
     private Long latestResultId;
     private SimulatedArtemisWebsocket websocket;
     private final ArtemisAuthMechanism authenticationMechanism;
+    private String privateKeyString;
+    private String publicKeyString;
 
     private final int numberOfCommitsAndPushesFrom;
     private final int numberOfCommitsAndPushesTo;
@@ -98,6 +100,16 @@ public class SimulatedArtemisStudent extends SimulatedArtemisUser {
 
     /** @see #discardingWebClient() */
     private WebClient discardingWebClient;
+
+    /** Live quizzes use the account and its WebSocket only. Skip the exam's per-user SSH key generation. */
+    public SimulatedArtemisStudent(String artemisUrl, ArtemisUser artemisUser, ArtemisUserService artemisUserService) {
+        super(artemisUrl, artemisUser, artemisUserService);
+        log = LoggerFactory.getLogger(SimulatedArtemisStudent.class.getName() + "." + username);
+        browserSettings = BrowserSimulationSettings.withoutStaticResources();
+        authenticationMechanism = ArtemisAuthMechanism.PASSWORD;
+        numberOfCommitsAndPushesFrom = 0;
+        numberOfCommitsAndPushesTo = 0;
+    }
 
     public SimulatedArtemisStudent(
         String artemisUrl,
@@ -133,15 +145,8 @@ public class SimulatedArtemisStudent extends SimulatedArtemisUser {
         this.numberOfCommitsAndPushesFrom = numberOfCommitsAndPushesFrom;
         this.numberOfCommitsAndPushesTo = numberOfCommitsAndPushesTo;
         this.authenticationMechanism = authMechanism;
-        // for old users in the DB which might never gotten a key pair generated
-        if (artemisUser.getPublicKey() == null || artemisUser.getPrivateKey() == null) {
-            var savedUser = artemisUserService.generateKeyPair(artemisUser);
-            this.publicKeyString = savedUser.getPublicKey();
-            this.privateKeyString = savedUser.getPrivateKey();
-        } else {
-            this.publicKeyString = artemisUser.getPublicKey();
-            this.privateKeyString = artemisUser.getPrivateKey();
-        }
+        this.publicKeyString = artemisUser.getPublicKey();
+        this.privateKeyString = artemisUser.getPrivateKey();
     }
 
     /**

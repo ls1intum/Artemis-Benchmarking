@@ -35,13 +35,12 @@ class CourseCreateDTOTest {
         assertFalse(dto.restrictedAthenaModulesAccess());
 
         assertNull(dto.description());
-        assertNull(dto.semester());
+        assertEquals("Benchmark", dto.semester());
         assertNull(dto.studentGroupName());
         assertNull(dto.teachingAssistantGroupName());
         assertNull(dto.editorGroupName());
         assertNull(dto.instructorGroupName());
-        assertNull(dto.startDate());
-        assertNull(dto.endDate());
+        assertEquals(dto.startDate().plusDays(2), dto.endDate());
         assertNull(dto.enrollmentStartDate());
         assertNull(dto.enrollmentEndDate());
         assertNull(dto.unenrollmentEndDate());

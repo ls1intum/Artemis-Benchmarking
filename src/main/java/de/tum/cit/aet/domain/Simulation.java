@@ -33,6 +33,12 @@ public class Simulation {
     @Column(nullable = false)
     private Mode mode;
 
+    @Column(name = "quiz_question_count")
+    private Integer quizQuestionCount;
+
+    @Column(name = "quiz_duration_seconds")
+    private Integer quizDurationSeconds;
+
     @OneToMany(mappedBy = "simulation", fetch = FetchType.EAGER, cascade = CascadeType.REMOVE)
     private Set<SimulationRun> runs;
 
@@ -161,6 +167,22 @@ public class Simulation {
         this.runs = runs;
     }
 
+    public Integer getQuizQuestionCount() {
+        return quizQuestionCount;
+    }
+
+    public void setQuizQuestionCount(Integer quizQuestionCount) {
+        this.quizQuestionCount = quizQuestionCount;
+    }
+
+    public Integer getQuizDurationSeconds() {
+        return quizDurationSeconds;
+    }
+
+    public void setQuizDurationSeconds(Integer quizDurationSeconds) {
+        this.quizDurationSeconds = quizDurationSeconds;
+    }
+
     public Mode getMode() {
         return mode;
     }
@@ -261,7 +283,7 @@ public class Simulation {
      * @return true if instructor credentials are provided, false otherwise
      */
     public boolean instructorCredentialsProvided() {
-        if (mode == Mode.CREATE_COURSE_AND_EXAM) {
+        if (mode == Mode.CREATE_COURSE_AND_EXAM || mode == Mode.LIVE_QUIZ) {
             // For this mode we need admin credentials, not instructor credentials
             return false;
         }
@@ -328,6 +350,9 @@ public class Simulation {
          * Required rights: INSTRUCTOR
          */
         EXISTING_COURSE_CREATE_EXAM,
+
+        /** Fresh course and synchronized quiz for each run. Requires an administrator. */
+        LIVE_QUIZ,
     }
 
     public enum IDEType {

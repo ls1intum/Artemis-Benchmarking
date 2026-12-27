@@ -146,8 +146,6 @@ public abstract class SimulatedArtemisUser {
 
     protected final String username;
     protected final String password;
-    protected String privateKeyString;
-    protected String publicKeyString;
     protected final String artemisUrl;
     protected WebClient webClient;
     protected AuthToken authToken;
@@ -198,8 +196,6 @@ public abstract class SimulatedArtemisUser {
         this.artemisUrl = artemisUrl;
         this.artemisUser = artemisUser;
         this.artemisUserService = artemisUserService;
-        this.privateKeyString = artemisUser.getPrivateKey();
-        this.publicKeyString = artemisUser.getPublicKey();
         this.webClientBuilderSupplier = webClientBuilderSupplier;
     }
 
@@ -222,6 +218,11 @@ public abstract class SimulatedArtemisUser {
      * @return the request stats for the login request (empty if a cached token was used)
      */
     public List<RequestStat> login() {
+        return login(true);
+    }
+
+    /** Quiz setup uses the configured credential directly. Only the exam workload models the sign-in page. */
+    List<RequestStat> login(boolean simulateLoginPage) {
         if (artemisUser != null && artemisUser.getJwtToken() != null && artemisUser.getTokenExpirationDate().isAfter(now())) {
             log.debug("Using cached token for user {}", username);
             authToken = new AuthToken(artemisUser.getJwtToken(), null, null, artemisUser.getTokenExpirationDate());
@@ -255,21 +256,23 @@ public abstract class SimulatedArtemisUser {
             .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
             .build();
 
-        // Artemis asks for the identifier first and only then for a secret, so the client checks which methods the
-        // account may use before it posts a password. A simulation that jumps straight to the password misses one
-        // request per login, and on an exam morning every student logs in within the same few minutes.
-        long optionsStart = System.nanoTime();
-        try {
-            webClient
-                .get()
-                .uri(uriBuilder -> uriBuilder.path("api/core/public/login-options").queryParam("usernameOrEmail", username).build())
-                .retrieve()
-                .toBodilessEntity()
-                .block();
-        } catch (Exception e) {
-            log.debug("Could not fetch the login options for {}: {}", username, e.getMessage());
+        if (simulateLoginPage) {
+            // Artemis asks for the identifier first and only then for a secret, so the client checks which methods the
+            // account may use before it posts a password. A simulation that jumps straight to the password misses one
+            // request per login, and on an exam morning every student logs in within the same few minutes.
+            long optionsStart = System.nanoTime();
+            try {
+                webClient
+                    .get()
+                    .uri(uriBuilder -> uriBuilder.path("api/core/public/login-options").queryParam("usernameOrEmail", username).build())
+                    .retrieve()
+                    .toBodilessEntity()
+                    .block();
+            } catch (Exception e) {
+                log.debug("Could not fetch the login options for {}: {}", username, e.getMessage());
+            }
+            requestStats.add(new RequestStat(now(), System.nanoTime() - optionsStart, AUTHENTICATION));
         }
-        requestStats.add(new RequestStat(now(), System.nanoTime() - optionsStart, AUTHENTICATION));
 
         long start = System.nanoTime();
         var payload = Map.of("username", username, "password", password, "rememberMe", true);

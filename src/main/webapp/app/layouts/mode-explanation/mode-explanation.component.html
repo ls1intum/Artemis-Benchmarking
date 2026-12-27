@@ -1,4 +1,23 @@
 <ngb-alert class="pb-0" type="info" [dismissible]="false">
+  @if (mode() === Mode.LIVE_QUIZ) {
+    <h5>Live quiz</h5>
+    <p>
+      Each run creates a course and a synchronized multiple-choice quiz. All students submit answers and wait for their own result over
+      WebSocket.
+    </p>
+    <p>
+      Measure the wait from countdown zero and from the submission deadline. The default workload uses five questions and a 55-second
+      countdown.
+    </p>
+    <p>
+      Requires an Artemis administrator and student accounts. No SSH keys or build agents are needed.
+      @if (cleanupEnabled()) {
+        The course will be deleted after the run.
+      } @else {
+        <strong>Cleanup is disabled. Each run keeps its course.</strong>
+      }
+    </p>
+  }
   @if (mode() === Mode.CREATE_COURSE_AND_EXAM) {
     <h5>Create Course and Exam</h5>
     <p>

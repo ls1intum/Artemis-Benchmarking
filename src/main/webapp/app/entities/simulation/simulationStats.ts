@@ -58,5 +58,9 @@ export function getOrder(simulationStats: SimulationStats): number {
       return 19;
     case RequestType.WEBSOCKET:
       return 20;
+    case RequestType.QUIZ_JOIN:
+      return 21;
+    case RequestType.QUIZ_SUBMIT:
+      return 22;
   }
 }

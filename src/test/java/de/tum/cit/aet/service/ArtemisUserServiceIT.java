@@ -3,6 +3,8 @@ package de.tum.cit.aet.service;
 import static de.tum.cit.aet.util.ArtemisServer.TS1;
 import static de.tum.cit.aet.util.ArtemisServer.TS3;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -68,6 +70,21 @@ public class ArtemisUserServiceIT {
     }
 
     @Test
+    void examPreparationGeneratesOnlyMissingKeysAndReusesThemOnRepeatRuns() {
+        var existing = ts1Users.getLast();
+        existing.setPrivateKey("existing-private");
+        existing.setPublicKey("existing-public");
+        var first = ts1Users.getFirst();
+        artemisUserService.prepareExamKeys(ts1Users);
+        assertNotNull(first.getPublicKey());
+        assertNotNull(first.getPrivateKey());
+        assertEquals("existing-public", existing.getPublicKey());
+        assertEquals("existing-private", existing.getPrivateKey());
+        artemisUserService.prepareExamKeys(ts1Users);
+        verify(artemisUserRepository).saveAll(List.of(first));
+    }
+
+    @Test
     public void testCreateArtemisUser_noId_success() {
         var userDTO = new ArtemisUserForCreationDTO();
         userDTO.setUsername("testUn");
@@ -76,6 +93,8 @@ public class ArtemisUserServiceIT {
         var createdUser = artemisUserService.createArtemisUser(TS1, userDTO);
         verify(artemisUserRepository).save(createdUser);
         assertEquals(TS1, createdUser.getServer());
+        assertNull(createdUser.getPublicKey());
+        assertNull(createdUser.getPrivateKey());
         assertEquals("testUn", createdUser.getUsername());
         assertEquals("testPw", createdUser.getPassword());
         assertEquals(2, createdUser.getServerWideId());
@@ -160,6 +179,8 @@ public class ArtemisUserServiceIT {
         verify(artemisUserRepository, times(3)).save(any());
         assertEquals(3, createdUsers.size());
 
+        assertNull(createdUsers.getFirst().getPublicKey());
+        assertNull(createdUsers.getFirst().getPrivateKey());
         assertEquals("test_5", createdUsers.getFirst().getUsername());
         assertEquals("test_pw_5", createdUsers.getFirst().getPassword());
         assertEquals(5, createdUsers.getFirst().getServerWideId());
@@ -256,6 +277,8 @@ public class ArtemisUserServiceIT {
         verify(artemisUserRepository, times(2)).save(any());
         assertEquals(2, createdUsers.size());
 
+        assertNull(createdUsers.getFirst().getPublicKey());
+        assertNull(createdUsers.getFirst().getPrivateKey());
         assertEquals("user1", createdUsers.getFirst().getUsername());
         assertEquals("pw1", createdUsers.getFirst().getPassword());
         assertEquals(2, createdUsers.getFirst().getServerWideId());

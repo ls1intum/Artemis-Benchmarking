@@ -5,6 +5,8 @@ import de.tum.cit.aet.util.ArtemisAccountDTO;
 import jakarta.persistence.*;
 import java.time.ZonedDateTime;
 import java.util.Set;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "simulation_run")
@@ -23,6 +25,18 @@ public class SimulationRun {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "live_quiz_result")
+    private LiveQuizResult liveQuizResult;
+
+    public LiveQuizResult getLiveQuizResult() {
+        return liveQuizResult;
+    }
+
+    public void setLiveQuizResult(LiveQuizResult liveQuizResult) {
+        this.liveQuizResult = liveQuizResult;
+    }
 
     @OneToMany(cascade = CascadeType.REMOVE, mappedBy = "simulationRun")
     private Set<SimulationStats> stats;

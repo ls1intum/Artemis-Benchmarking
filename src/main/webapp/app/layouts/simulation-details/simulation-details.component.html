@@ -25,18 +25,29 @@
                 <th>User Range</th>
                 <td>{{ simulation().userRange || '1-' + simulation().numberOfUsers }}</td>
               </tr>
-              <tr>
-                <th>Commits from - to (excluded)</th>
-                <td>{{ simulation().numberOfCommitsAndPushesFrom }} - {{ simulation().numberOfCommitsAndPushesTo }}</td>
-              </tr>
-              <tr>
-                <th>Cancel build jobs after run</th>
-                <td>{{ simulation().cancelBuildJobsAfterRun ? 'Yes' : 'No' }}</td>
-              </tr>
-              <tr>
-                <th>Cold browser caches</th>
-                <td>{{ simulation().coldCachePercentage === undefined ? 'Server default' : simulation().coldCachePercentage + '%' }}</td>
-              </tr>
+              @if (simulation().mode === Mode.LIVE_QUIZ) {
+                <tr>
+                  <th>Questions</th>
+                  <td>{{ simulation().quizQuestionCount }}</td>
+                </tr>
+                <tr>
+                  <th>Countdown</th>
+                  <td>{{ simulation().quizDurationSeconds }} s</td>
+                </tr>
+              } @else {
+                <tr>
+                  <th>Commits from - to (excluded)</th>
+                  <td>{{ simulation().numberOfCommitsAndPushesFrom }} - {{ simulation().numberOfCommitsAndPushesTo }}</td>
+                </tr>
+                <tr>
+                  <th>Cancel build jobs after run</th>
+                  <td>{{ simulation().cancelBuildJobsAfterRun ? 'Yes' : 'No' }}</td>
+                </tr>
+                <tr>
+                  <th>Cold browser caches</th>
+                  <td>{{ simulation().coldCachePercentage === undefined ? 'Server default' : simulation().coldCachePercentage + '%' }}</td>
+                </tr>
+              }
               <tr>
                 <th>Created</th>
                 <td>{{ simulation().creationDate | date: 'dd.MM.yyyy, HH:mm' }}</td>
@@ -45,33 +56,35 @@
           </table>
         </div>
       </div>
-      <div class="col-md-6">
-        <div class="mb-3">
-          <h5>Authentication Distribution</h5>
-          <table class="table table-bordered table-striped">
-            <tbody>
-              <tr>
-                <th>Online IDE</th>
-                <td>{{ simulation().onlineIdePercentage }}%</td>
-              </tr>
-              <tr>
-                <th>Password</th>
-                <td>{{ simulation().passwordPercentage }}%</td>
-              </tr>
-              <tr>
-                <th>Token</th>
-                <td>{{ simulation().tokenPercentage }}%</td>
-              </tr>
-              <tr>
-                <th>SSH</th>
-                <td>{{ simulation().sshPercentage }}%</td>
-              </tr>
-            </tbody>
-          </table>
+      @if (simulation().mode !== Mode.LIVE_QUIZ) {
+        <div class="col-md-6">
+          <div class="mb-3">
+            <h5>Authentication Distribution</h5>
+            <table class="table table-bordered table-striped">
+              <tbody>
+                <tr>
+                  <th>Online IDE</th>
+                  <td>{{ simulation().onlineIdePercentage }}%</td>
+                </tr>
+                <tr>
+                  <th>Password</th>
+                  <td>{{ simulation().passwordPercentage }}%</td>
+                </tr>
+                <tr>
+                  <th>Token</th>
+                  <td>{{ simulation().tokenPercentage }}%</td>
+                </tr>
+                <tr>
+                  <th>SSH</th>
+                  <td>{{ simulation().sshPercentage }}%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      }
     </div>
-    @if (simulation().mode !== Mode.CREATE_COURSE_AND_EXAM) {
+    @if (simulation().mode !== Mode.CREATE_COURSE_AND_EXAM && simulation().mode !== Mode.LIVE_QUIZ) {
       <div class="row mt-3">
         <div class="col-md-12">
           <div class="mb-3">

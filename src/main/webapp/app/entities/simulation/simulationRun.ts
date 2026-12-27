@@ -13,6 +13,7 @@ export class SimulationRun {
     public logMessages: LogMessage[],
     public endDateTime?: Date,
     public ciStatus?: CiStatus,
+    public liveQuizResult?: LiveQuizResult,
   ) {}
 
   public static of(simulationRun: SimulationRun): SimulationRun {
@@ -25,8 +26,38 @@ export class SimulationRun {
       simulationRun.logMessages,
       simulationRun.endDateTime,
       simulationRun.ciStatus,
+      simulationRun.liveQuizResult,
     );
   }
+}
+
+export interface QuizLatency {
+  first: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  last: number;
+}
+
+export interface LiveQuizResult {
+  courseId: number;
+  quizId: number;
+  expected: number;
+  joined: number;
+  started: number;
+  submitted: number;
+  restoredBeforeStart: number;
+  connectedAtDeadline: number;
+  received: number;
+  valid: number;
+  duplicates: number;
+  incorrect: number;
+  disconnected: number;
+  withinTenSeconds: number;
+  graceMs: number;
+  clockRoundTripMs: number;
+  fromCountdown: QuizLatency | null;
+  fromDueDate: QuizLatency | null;
 }
 
 export enum Status {

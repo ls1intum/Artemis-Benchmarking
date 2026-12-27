@@ -14,6 +14,7 @@ import de.tum.cit.aet.artemisModel.ArtemisAuthMechanism;
 import de.tum.cit.aet.artemisModel.Course;
 import de.tum.cit.aet.artemisModel.Exam;
 import de.tum.cit.aet.domain.ArtemisUser;
+import de.tum.cit.aet.domain.LiveQuizResult;
 import de.tum.cit.aet.domain.LogMessage;
 import de.tum.cit.aet.domain.Simulation;
 import de.tum.cit.aet.domain.SimulationRun;
@@ -22,6 +23,7 @@ import de.tum.cit.aet.repository.LogMessageRepository;
 import de.tum.cit.aet.repository.SimulationRunRepository;
 import de.tum.cit.aet.service.artemis.ArtemisConfiguration;
 import de.tum.cit.aet.service.artemis.ArtemisUserService;
+import de.tum.cit.aet.service.artemis.interaction.LiveQuizSimulation;
 import de.tum.cit.aet.service.artemis.interaction.SimulatedArtemisAdmin;
 import de.tum.cit.aet.service.artemis.interaction.SimulatedArtemisStudent;
 import de.tum.cit.aet.service.artemis.interaction.SimulatedArtemisUser;
@@ -221,6 +223,37 @@ public class SimulationExecutionServiceIT {
     }
 
     @Test
+    void incompleteLiveQuizRetainsMeasurementsWithoutExamSshOrBuildJobs() {
+        var simulation = new Simulation();
+        simulation.setServer(TS1);
+        simulation.setNumberOfUsers(3);
+        simulation.setMode(Simulation.Mode.LIVE_QUIZ);
+        simulation.setQuizQuestionCount(5);
+        simulation.setQuizDurationSeconds(55);
+        var run = new SimulationRun();
+        run.setSimulation(simulation);
+        var result = new LiveQuizResult(1, 2, 3, 3, 3, 3, 0, 3, 0, 0, 0, 0, 0, 0, 5000, 2, null, null);
+        when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
+
+        try (
+            var quizzes = mockConstruction(LiveQuizSimulation.class, (quiz, context) ->
+                when(quiz.run(run, simulatedArtemisAdmin, 1L)).thenReturn(new LiveQuizSimulation.Outcome(result, List.of()))
+            )
+        ) {
+            simulationExecutionService.executeSimulation(run);
+            assertEquals(1, quizzes.constructed().size());
+        }
+
+        assertEquals(List.of(RUNNING, FAILED), statusesOnWebsocketUpdate);
+        assertEquals(result, run.getLiveQuizResult());
+        verify(artemisUserService, never()).prepareExamKeys(any());
+        verify(simulatedArtemisAdmin, never()).createExam(any());
+        verify(simulatedArtemisAdmin, timeout(5000)).deleteCourse(1);
+        verify(simulatedArtemisAdmin, never()).cancelBuildJobsOfCourse(anyLong());
+        verify(simulationWebsocketService).sendSimulationResult(run);
+    }
+
+    @Test
     public void testCreateCourseAndExam_cleanupEnabled_success() {
         Simulation simulation = new Simulation();
         simulation.setServer(TS1);
@@ -236,8 +269,9 @@ public class SimulationExecutionServiceIT {
 
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
+        verify(artemisUserService).prepareExamKeys(List.of(studentUser1, studentUser2, studentUser3));
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(1)).createCourse();
         verify(simulatedArtemisAdmin, times(0)).getCourse(anyLong());
@@ -336,7 +370,7 @@ public class SimulationExecutionServiceIT {
 
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(false);
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(1)).createCourse();
@@ -434,7 +468,7 @@ public class SimulationExecutionServiceIT {
 
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -528,7 +562,7 @@ public class SimulationExecutionServiceIT {
 
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(false);
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -623,7 +657,7 @@ public class SimulationExecutionServiceIT {
 
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -718,7 +752,7 @@ public class SimulationExecutionServiceIT {
 
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(artemisUserService, times(0)).getAdminUser(any());
 
@@ -815,7 +849,7 @@ public class SimulationExecutionServiceIT {
         run.setSimulation(simulation);
         run.setAdminAccount(new ArtemisAccountDTO());
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         // The admin comes from user management for a non-production server, so the run proceeds normally.
         verify(simulatedArtemisAdmin, times(1)).createCourse();
@@ -843,7 +877,7 @@ public class SimulationExecutionServiceIT {
 
         when(artemisConfiguration.getCleanup(PRODUCTION)).thenReturn(true);
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(1)).createCourse();
@@ -942,7 +976,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         when(artemisUserService.getUsersFromRange(any(), eq("1-3"))).thenThrow(new RuntimeException("Test exception"));
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(0)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -998,7 +1032,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         when(artemisUserService.getAdminUser(any())).thenReturn(null);
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(0)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -1092,7 +1126,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         when(simulatedArtemisAdmin.createCourse()).thenThrow(new RuntimeException("Test exception"));
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(1)).createCourse();
@@ -1186,7 +1220,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         doThrow(new RuntimeException("Test exception")).when(simulatedArtemisAdmin).registerStudentsForCourse(anyLong(), any());
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(1)).createCourse();
@@ -1285,7 +1319,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         when(simulatedArtemisAdmin.getCourse(anyLong())).thenThrow(new RuntimeException("Test exception"));
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -1380,7 +1414,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         when(simulatedArtemisAdmin.createExam(any())).thenThrow(new RuntimeException("Test exception"));
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -1475,7 +1509,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         doThrow(new RuntimeException("Test exception")).when(simulatedArtemisAdmin).createExamExercises(anyLong(), any());
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -1570,7 +1604,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         doThrow(new RuntimeException("Test exception")).when(simulatedArtemisAdmin).registerStudentsForExam(anyLong(), anyLong());
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -1665,7 +1699,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         doThrow(new RuntimeException("Test exception")).when(simulatedArtemisAdmin).prepareExam(anyLong(), anyLong());
 
-        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.simulateExam(run));
+        assertThrows(SimulationFailedException.class, () -> simulationExecutionService.executeSimulation(run));
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -1781,7 +1815,7 @@ public class SimulationExecutionServiceIT {
         when(simulatedArtemisStudent2.submitAndEndExam(anyLong(), anyLong())).thenThrow(new RuntimeException("Test exception"));
         when(simulatedArtemisStudent3.submitAndEndExam(anyLong(), anyLong())).thenThrow(new RuntimeException("Test exception"));
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();
@@ -1876,7 +1910,7 @@ public class SimulationExecutionServiceIT {
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
         doThrow(new RuntimeException("Test exception")).when(simulatedArtemisAdmin).deleteExam(anyLong(), anyLong());
 
-        simulationExecutionService.simulateExam(run);
+        simulationExecutionService.executeSimulation(run);
 
         verify(simulatedArtemisAdmin, times(1)).login();
         verify(simulatedArtemisAdmin, times(0)).createCourse();

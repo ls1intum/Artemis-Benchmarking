@@ -25,6 +25,8 @@ export class CreateSimulationBoxComponent implements OnInit {
   numberOfUsers = 10;
   courseId = 0;
   examId = 0;
+  quizQuestionCount = 5;
+  quizDurationSeconds = 55;
   server = ArtemisServer.TS1;
   mode = Mode.CREATE_COURSE_AND_EXAM;
   customizeUserRange = false;
@@ -64,6 +66,7 @@ export class CreateSimulationBoxComponent implements OnInit {
   availableServers = Object.values(ArtemisServer);
   availableModes = [
     Mode.CREATE_COURSE_AND_EXAM,
+    Mode.LIVE_QUIZ,
     Mode.EXISTING_COURSE_CREATE_EXAM,
     Mode.EXISTING_COURSE_PREPARED_EXAM,
     Mode.EXISTING_COURSE_UNPREPARED_EXAM,
@@ -99,28 +102,31 @@ export class CreateSimulationBoxComponent implements OnInit {
 
   createSimulation(): void {
     if (this.inputValid()) {
+      const quiz = this.mode === Mode.LIVE_QUIZ;
       const simulation: Simulation = new Simulation(
         undefined,
         this.name,
-        this.courseId,
-        this.examId,
+        quiz ? 0 : this.courseId,
+        quiz ? 0 : this.examId,
         this.numberOfUsers,
         this.server,
         this.mode,
         [],
         new Date(),
         this.customizeUserRange,
-        this.numberOfCommitsAndPushesFrom,
-        this.numberOfCommitsAndPushesTo,
-        this.onlineIdePercentage,
-        this.passwordPercentage,
-        this.tokenPercentage,
-        this.sshPercentage,
-        this.cancelBuildJobsAfterRun,
+        quiz ? 0 : this.numberOfCommitsAndPushesFrom,
+        quiz ? 0 : this.numberOfCommitsAndPushesTo,
+        quiz ? 0 : this.onlineIdePercentage,
+        quiz ? 0 : this.passwordPercentage,
+        quiz ? 0 : this.tokenPercentage,
+        quiz ? 0 : this.sshPercentage,
+        this.modeAllowsCancellingBuildJobs && this.cancelBuildJobsAfterRun,
         this.userRange,
-        this.instructorUsername.length > 0 ? this.instructorUsername : undefined,
-        this.instructorPassword.length > 0 ? this.instructorPassword : undefined,
-        this.coldCachePercentage ?? undefined,
+        !quiz && this.instructorUsername.length > 0 ? this.instructorUsername : undefined,
+        !quiz && this.instructorPassword.length > 0 ? this.instructorPassword : undefined,
+        quiz ? undefined : (this.coldCachePercentage ?? undefined),
+        quiz ? this.quizQuestionCount : undefined,
+        quiz ? this.quizDurationSeconds : undefined,
       );
       this.simulationToCreate.emit(simulation);
       this.instructorUsername = '';
@@ -130,9 +136,22 @@ export class CreateSimulationBoxComponent implements OnInit {
   }
 
   inputValid(): boolean {
-    const basicRequirements: boolean =
+    const validCohort =
       this.name.length > 0 &&
-      ((!this.customizeUserRange && this.numberOfUsers > 0) || (this.customizeUserRange && this.userRange.length > 0)) &&
+      ((!this.customizeUserRange && this.numberOfUsers > 0) || (this.customizeUserRange && this.userRange.length > 0));
+    if (this.mode === Mode.LIVE_QUIZ) {
+      return (
+        validCohort &&
+        Number.isInteger(this.quizQuestionCount) &&
+        this.quizQuestionCount >= 1 &&
+        this.quizQuestionCount <= 10 &&
+        Number.isInteger(this.quizDurationSeconds) &&
+        this.quizDurationSeconds >= 30 &&
+        this.quizDurationSeconds <= 600
+      );
+    }
+    const basicRequirements =
+      validCohort &&
       this.numberOfCommitsAndPushesFrom > 0 &&
       this.numberOfCommitsAndPushesTo > this.numberOfCommitsAndPushesFrom &&
       this.sshPercentage + this.tokenPercentage + this.passwordPercentage + this.onlineIdePercentage === 100 &&
