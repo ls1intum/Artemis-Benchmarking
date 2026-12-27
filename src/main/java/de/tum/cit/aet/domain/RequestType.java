@@ -16,6 +16,8 @@ public enum RequestType {
     MISC,
     SERVER_TIME,
     WEBSOCKET,
+    QUIZ_JOIN,
+    QUIZ_SUBMIT,
     SETUP_SSH_KEYS,
     FETCH_PARTICIPATION_VCS_ACCESS_TOKEN,
     CLONE_SSH,

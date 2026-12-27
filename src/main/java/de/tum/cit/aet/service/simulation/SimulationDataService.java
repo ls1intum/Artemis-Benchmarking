@@ -75,7 +75,7 @@ public class SimulationDataService {
             simulation.setIdeType(Simulation.IDEType.OFFLINE);
         }
 
-        if (!simulation.participationPercentagesSumUpToHundredPercent()) {
+        if (simulation.getMode() != Simulation.Mode.LIVE_QUIZ && !simulation.participationPercentagesSumUpToHundredPercent()) {
             throw new IllegalArgumentException("Participation mode percentages must add up to 100%");
         }
         // If only one of the instructor credentials is set, remove both
@@ -96,6 +96,7 @@ public class SimulationDataService {
         if (
             simulation.getServer() != PRODUCTION ||
             simulation.getMode() == Simulation.Mode.EXISTING_COURSE_PREPARED_EXAM ||
+            simulation.getMode() == Simulation.Mode.LIVE_QUIZ ||
             simulation.getMode() == Simulation.Mode.CREATE_COURSE_AND_EXAM
         ) {
             simulation.setInstructorUsername(null);
@@ -228,8 +229,9 @@ public class SimulationDataService {
         var basicRequirements =
             simulation.getMode() != null &&
             simulation.getServer() != null &&
-            simulation.getNumberOfCommitsAndPushesTo() > simulation.getNumberOfCommitsAndPushesFrom() &&
-            simulation.getNumberOfCommitsAndPushesFrom() >= 0 &&
+            (simulation.getMode() == Simulation.Mode.LIVE_QUIZ ||
+                (simulation.getNumberOfCommitsAndPushesTo() > simulation.getNumberOfCommitsAndPushesFrom() &&
+                    simulation.getNumberOfCommitsAndPushesFrom() >= 0)) &&
             simulation.getName() != null &&
             ((!simulation.isCustomizeUserRange() && simulation.getNumberOfUsers() > 0) ||
                 (simulation.isCustomizeUserRange() &&
@@ -239,6 +241,12 @@ public class SimulationDataService {
         return (
             basicRequirements &&
             switch (simulation.getMode()) {
+                case LIVE_QUIZ -> simulation.getQuizQuestionCount() != null &&
+                    simulation.getQuizQuestionCount() >= 1 &&
+                    simulation.getQuizQuestionCount() <= 10 &&
+                    simulation.getQuizDurationSeconds() != null &&
+                    simulation.getQuizDurationSeconds() >= 30 &&
+                    simulation.getQuizDurationSeconds() <= 600;
                 case CREATE_COURSE_AND_EXAM -> true;
                 case EXISTING_COURSE_UNPREPARED_EXAM, EXISTING_COURSE_PREPARED_EXAM -> simulation.getCourseId() > 0 &&
                     simulation.getExamId() > 0;

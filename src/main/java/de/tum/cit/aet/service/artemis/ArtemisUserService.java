@@ -14,11 +14,8 @@ import de.tum.cit.aet.util.NumberRangeParser;
 import de.tum.cit.aet.util.SshUtils;
 import java.io.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.util.Pair;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -107,21 +104,6 @@ public class ArtemisUserService {
             }
             simulatedArtemisAdmin.login();
         }
-        log.info("Generate SSH keys... this might take some time");
-        AtomicInteger sshKeyCounter = new AtomicInteger(0);
-        int totalKeys = pattern.getTo() - pattern.getFrom();
-        Pair<String, String>[] pregeneratedSSHkeys = new Pair[totalKeys + 1];
-
-        IntStream.range(pattern.getFrom(), pattern.getTo() + 1)
-            .parallel()
-            .forEach(i -> {
-                if (sshKeyCounter.get() % 100 == 0) {
-                    log.info("{{}} of {{}} keys created...", sshKeyCounter.get(), totalKeys);
-                }
-                pregeneratedSSHkeys[i - pattern.getFrom()] = SshUtils.generateSshKeyPair();
-                sshKeyCounter.getAndIncrement();
-            });
-        log.info("Done generating {{}} SSH keys", totalKeys);
 
         List<ArtemisUser> createdUsers = new ArrayList<>();
         for (int i = pattern.getFrom(); i < pattern.getTo(); i++) {
@@ -132,7 +114,6 @@ public class ArtemisUserService {
             var password = pattern.getPasswordPattern().replace("{i}", String.valueOf(i));
             artemisUser.setUsername(username);
             artemisUser.setPassword(password);
-            artemisUser.setKeyPair(pregeneratedSSHkeys[i - pattern.getFrom()]);
 
             try {
                 ArtemisUser createdUser = saveArtemisUser(artemisUser);
@@ -166,7 +147,6 @@ public class ArtemisUserService {
         artemisUser.setServer(server);
         artemisUser.setUsername(artemisUserDTO.getUsername());
         artemisUser.setPassword(artemisUserDTO.getPassword());
-        artemisUser.setKeyPair(SshUtils.generateSshKeyPair());
 
         if (artemisUserDTO.getServerWideId() != null) {
             artemisUser.setServerWideId(artemisUserDTO.getServerWideId());
@@ -388,13 +368,19 @@ public class ArtemisUserService {
     }
 
     /**
-     * Generates a new SSH key pair for the given ArtemisUser.
+     * Prepare missing keys only for the exam workload, which registers them during initial navigation.
+     * Keep key generation outside the timed requests, including on the first exam after an account import.
      *
-     * @param artemisUser the ArtemisUser to generate the key pair for
-     * @return the ArtemisUser with the generated key pair
+     * @param students accounts participating in this exam
      */
-    public ArtemisUser generateKeyPair(ArtemisUser artemisUser) {
-        artemisUser.setKeyPair(SshUtils.generateSshKeyPair());
-        return artemisUserRepository.save(artemisUser);
+    public void prepareExamKeys(List<ArtemisUser> students) {
+        var missing = students
+            .stream()
+            .filter(user -> user.getPublicKey() == null || user.getPrivateKey() == null)
+            .toList();
+        if (!missing.isEmpty()) {
+            missing.parallelStream().forEach(user -> user.setKeyPair(SshUtils.generateSshKeyPair()));
+            artemisUserRepository.saveAll(missing);
+        }
     }
 }

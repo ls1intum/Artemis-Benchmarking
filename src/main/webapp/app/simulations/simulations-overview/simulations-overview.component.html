@@ -55,6 +55,82 @@
           }
         </h3>
       </div>
+      @if (selectedRun.liveQuizResult; as quiz) {
+        <section class="card mb-3" aria-label="Live quiz results">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h4 class="mb-0">Live quiz · WebSocket delivery</h4>
+            @if (selectedRun.status === Status.FAILED) {
+              <span class="badge text-bg-danger">Incomplete run</span>
+            }
+          </div>
+          <div class="card-body">
+            <div class="d-flex flex-wrap gap-4 mb-3">
+              <div>
+                <div class="text-body-secondary">Valid results</div>
+                <strong>{{ quiz.valid }} / {{ quiz.expected }}</strong>
+              </div>
+              <div>
+                <div class="text-body-secondary">Within 10 s of zero</div>
+                <strong>{{ quiz.withinTenSeconds }} / {{ quiz.expected }}</strong>
+              </div>
+              <div>
+                <div class="text-body-secondary">Missing</div>
+                <strong>{{ quiz.expected - quiz.received }}</strong>
+              </div>
+              <div>
+                <div class="text-body-secondary">Incorrect</div>
+                <strong>{{ quiz.incorrect }}</strong>
+              </div>
+              <div>
+                <div class="text-body-secondary">Duplicates</div>
+                <strong>{{ quiz.duplicates }}</strong>
+              </div>
+            </div>
+            @if (quiz.fromCountdown && quiz.fromDueDate) {
+              <div class="table-responsive">
+                <table class="table table-sm text-end align-middle">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="text-start">Time to result (ms)</th>
+                      <th>First</th>
+                      <th>p50</th>
+                      <th>p95</th>
+                      <th>p99</th>
+                      <th>Last</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (sample of [quiz.fromCountdown, quiz.fromDueDate]; track $index) {
+                      <tr>
+                        <th class="text-start" scope="row">{{ $first ? 'From countdown zero' : 'From submission deadline' }}</th>
+                        <td>{{ sample.first }}</td>
+                        <td>{{ sample.p50 }}</td>
+                        <td>{{ sample.p95 }}</td>
+                        <td>{{ sample.p99 }}</td>
+                        <td>{{ sample.last }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Only verified results count toward these times. The countdown reaches zero {{ quiz.graceMs }} ms before the submission
+                deadline.
+              </p>
+            } @else {
+              <p>No valid result timings are available.</p>
+            }
+            <div class="text-body-secondary">
+              {{ quiz.joined }} joined · {{ quiz.started }} saw the start · {{ quiz.submitted }} submitted ·
+              {{ quiz.connectedAtDeadline }} connected at zero · {{ quiz.received }} received results <br />{{
+                quiz.restoredBeforeStart
+              }}
+              reconnected before start · {{ quiz.disconnected }} disconnected · Clock check round trip {{ quiz.clockRoundTripMs }} ms
+              <br />Course #{{ quiz.courseId }} · Quiz #{{ quiz.quizId }}
+            </div>
+          </div>
+        </section>
+      }
       @if (!selectedRun.ciStatus) {
         <div ngbAccordion class="mb-3">
           <div ngbAccordionItem [collapsed]="false">

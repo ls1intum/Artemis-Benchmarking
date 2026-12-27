@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.tum.cit.aet.artemisModel.Course;
 import de.tum.cit.aet.artemisModel.Exam;
+import de.tum.cit.aet.artemisModel.ExamMode;
+import de.tum.cit.aet.artemisModel.ExamUpdateDTO;
 import java.nio.charset.StandardCharsets;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -82,6 +84,7 @@ class SimulatedArtemisAdminTest {
         assertNotNull(createExamRequest);
 
         String body = createExamRequest.body();
+        assertTrue(body.contains("\"examMode\":\"REAL\""));
         assertTrue(body.contains("\"numberOfCorrectionRoundsInExam\":1"));
         assertTrue(body.contains("\"numberOfExercisesInExam\":4"));
         assertTrue(body.contains("\"examMaxPoints\":4"));
@@ -89,6 +92,14 @@ class SimulatedArtemisAdminTest {
         assertTrue(body.contains("\"visibleDate\""));
         assertTrue(body.contains("\"startDate\""));
         assertTrue(body.contains("\"endDate\""));
+    }
+
+    @Test
+    void updatePreservesTheExistingExamMode() {
+        var exam = new Exam();
+        exam.setExamMode(ExamMode.PRACTICE);
+
+        assertEquals(ExamMode.PRACTICE, ExamUpdateDTO.fromExam(exam).examMode());
     }
 
     @Test

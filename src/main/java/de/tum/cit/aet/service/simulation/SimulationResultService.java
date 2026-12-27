@@ -55,6 +55,18 @@ public class SimulationResultService {
             statsBySecondRepository.save(statsByTenSec);
         });
 
+        if (simulationRun.getSimulation().getMode() == Simulation.Mode.LIVE_QUIZ) {
+            Set<SimulationStats> stats = new HashSet<>();
+            stats.add(totalStats);
+            requestStats
+                .stream()
+                .map(RequestStat::type)
+                .distinct()
+                .forEach(type -> stats.add(calculateStatsForRequestType(requestStats, type, simulationRun)));
+            simulationRun.setStats(stats);
+            return simulationRun;
+        }
+
         SimulationStats authStats = calculateStatsForRequestType(requestStats, RequestType.AUTHENTICATION, simulationRun);
 
         SimulationStats getStudentExamsStats = calculateStatsForRequestType(requestStats, RequestType.GET_STUDENT_EXAM, simulationRun);

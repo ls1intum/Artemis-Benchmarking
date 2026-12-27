@@ -2,8 +2,7 @@
 
 The Artemis Benchmarking-Tool is a web application that can be used to simulate the workload of a large number of students on an Artemis instance. The application provides functionality to evaluate the performance of Artemis and to identify bottlenecks. It is part of the Artemis project, which is developed at the Chair of Applied Software Engineering at the Technical University of Munich.
 
-The tool`s main functionality is to simulate exam conductions on Artemis with a large number of students.
-It does so by mirroring the actions of students on Artemis, such as logging in, starting an exam, submitting exercises, and submitting the exam by sending HTTP requests to the Artemis server.
+The tool simulates exam conduction and synchronized live quizzes. It measures student requests and the time until quiz results arrive over WebSocket.
 During the simulation, the tool collects performance metrics such as the response times of the Artemis server and the number of requests.
 It can also be connected to Prometheus to collect additional metrics such as the CPU usage of the Artemis server.
 
@@ -362,6 +361,7 @@ Explanation of the form fields:
 - `Name`: A name for the simulation.
 - `Artemis Server`: The Artemis Server to run the simulation against.
 - `Simulation Mode`: The mode of the simulation. The mode determines the preparation steps that the tool will perform before the simulation. The modes are:
+  - `LIVE_QUIZ`: [Measure WebSocket result delivery](#benchmarking-live-quiz-results) in a new synchronized quiz. The target needs an administrator and one account per simulated student.
   - `CREATE_COURSE_AND_EXAM`: The tool will create a course on Artemis and an exam in the course. The exam will contain 4 exercises (1 programming exercise, 1 modeling exercise, 1 quiz exercise, and 1 text exercise). The necessary number of students will be registered for the course and exam. In this mode, you do not need to perform any preparation steps on Artemis. The tool needs Admin permissions on Artemis (see [Artemis User Management](#artemis-user-management)).
   - `EXISTING_COURSE_CREATE_EXAM`: The tool will create an exam in an existing course on Artemis. The exam will contain 4 exercises (1 programming exercise, 1 modeling exercise, 1 quiz exercise, and 1 text exercise). The necessary number of students will be registered for the exam. In this mode, you need to create a course on Artemis manually and register the necessary users for the course. The tool needs Instructor permissions in the course (see [Artemis User Management](#artemis-user-management)).
   - `EXISTING_COURSE_UNPREPARED_EXAM`: The tool will not create a course or exam on Artemis. You need to create a course and an exam on Artemis manually and register the necessary users for the course and exam. The tool will perform the preparation of the exam (i.e., generating student exam and preparing the exercises for conduction). The tool needs Instructor permissions in the course (see [Artemis User Management](#artemis-user-management)).
@@ -379,6 +379,26 @@ Explanation of the form fields:
 The following image shows the form for creating a simulation:
 
 ![Create-Simulation](docs/create-form.png)
+
+### Benchmarking live quiz results
+
+1. On a test server, configure the [administrator and student accounts](#artemis-user-management) for the cohort. Students need a login and password. Live quizzes use HTTP and one authenticated WebSocket per student. They require no Git repository, SSH server, SSH key or build agent. Account creation and CSV import leave SSH keys empty. Exam preparation generates missing keys for the exam workload.
+2. Open **Simulations → Create simulation**, select **Live quiz**, then choose the target and students. For a repeatable comparison, use 1,000 students, five multiple-choice questions and a 55-second countdown. You can choose 1–10 questions and 30–600 seconds.
+3. Save the simulation. Use **Start run** or the calendar button for a [daily or weekly schedule](#scheduling-simulations). Each run creates a fresh course. Check the target's cleanup setting before scheduling repeated runs. Production requires manual administrator sign-in.
+4. Open a run and check **Valid results** against the cohort size before comparing timings. Compare runs with the same workload, target and generator host.
+
+The students join before the start signal. They submit all answers over the first part of the countdown, with repeatable choices that are roughly 70% correct. The quiz expires naturally. A delivery is verified against the quiz, participation, submission, rated result and expected score. Benchmarking stores aggregate results only.
+
+| Time to result           | What it measures                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| From countdown zero      | How long students wait after the visible timer expires, including the submission grace period   |
+| From submission deadline | How long grading and WebSocket delivery together take after Artemis stops accepting submissions |
+
+The table shows the first, median (p50), p95, p99 and last verified delivery in milliseconds. The server clock is estimated from the shortest of three round trips. These measurements end when the benchmark receives the WebSocket frame, before a browser would render the result.
+
+The runner can restore disconnected sockets during setup. Once the quiz starts, missing start signals, late or unconfirmed submissions, disconnects, incorrect grades, duplicate deliveries or missing results fail the run. The runner waits up to three minutes after the deadline for outstanding results. Incomplete runs retain the available timings. Setup failures appear in the run log.
+
+![Delivery times from a local 1,000-student quiz](docs/live-quiz-results.png)
 
 ### Running a Simulation
 

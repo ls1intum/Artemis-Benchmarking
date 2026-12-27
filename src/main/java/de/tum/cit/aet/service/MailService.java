@@ -152,7 +152,7 @@ public class MailService {
      */
     @Async
     public void sendRunResultMail(SimulationRun run, SimulationSchedule schedule) {
-        SimulationResultForSummary result = SimulationResultForSummary.from(run);
+        SimulationResultForSummary result = run.getLiveQuizResult() == null ? SimulationResultForSummary.from(run) : null;
         Locale locale = Locale.forLanguageTag("en");
         Context context = new Context(locale);
         context.setVariable("run", run);

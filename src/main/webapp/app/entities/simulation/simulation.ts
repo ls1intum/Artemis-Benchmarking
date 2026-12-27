@@ -28,11 +28,13 @@ export class Simulation {
      * Undefined leaves the decision to the server's configured default.
      */
     public coldCachePercentage?: number,
+    public quizQuestionCount?: number,
+    public quizDurationSeconds?: number,
   ) {}
 }
 
 export function instructorCredentialsProvided(simulation: Simulation): boolean {
-  if (simulation.mode === Mode.CREATE_COURSE_AND_EXAM) {
+  if (simulation.mode === Mode.CREATE_COURSE_AND_EXAM || simulation.mode === Mode.LIVE_QUIZ) {
     // For this mode we need admin credentials, not instructor credentials
     return false;
   }
@@ -40,6 +42,7 @@ export function instructorCredentialsProvided(simulation: Simulation): boolean {
 }
 
 export enum Mode {
+  LIVE_QUIZ = 'LIVE_QUIZ',
   CREATE_COURSE_AND_EXAM = 'CREATE_COURSE_AND_EXAM',
   EXISTING_COURSE_UNPREPARED_EXAM = 'EXISTING_COURSE_UNPREPARED_EXAM',
   EXISTING_COURSE_PREPARED_EXAM = 'EXISTING_COURSE_PREPARED_EXAM',
@@ -48,6 +51,8 @@ export enum Mode {
 
 export function getTextRepresentation(mode: Mode): string {
   switch (mode) {
+    case Mode.LIVE_QUIZ:
+      return 'Live quiz';
     case Mode.CREATE_COURSE_AND_EXAM:
       return 'Create course and exam';
     case Mode.EXISTING_COURSE_UNPREPARED_EXAM:

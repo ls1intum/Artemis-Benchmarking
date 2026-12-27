@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { Simulation } from '../../entities/simulation/simulation';
+import { Mode, Simulation } from '../../entities/simulation/simulation';
 import { SimulationsService } from '../simulations.service';
 import { SimulationRun, Status } from '../../entities/simulation/simulationRun';
 import { getOrder } from '../../entities/simulation/simulationStats';
@@ -120,6 +120,7 @@ export default class SimulationsOverviewComponent implements OnInit {
     // Update the run
     this.simulationsService.getSimulationRun(run.id).subscribe(updatedRun => {
       run.status = updatedRun.status;
+      run.liveQuizResult = updatedRun.liveQuizResult;
       run.stats = updatedRun.stats.sort((a, b) => getOrder(a) - getOrder(b));
       run.logMessages = updatedRun.logMessages.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
       this.selectedRun.set(run);
@@ -178,6 +179,14 @@ export default class SimulationsOverviewComponent implements OnInit {
       this.updateSelectedRun(run);
     });
     this.simulationsService.receiveSimulationResult(run).subscribe(stats => {
+      // The result topic carries request statistics. Fetch the persisted delivery summary once for the selected quiz.
+      if (this.simulations().some(simulation => simulation.mode === Mode.LIVE_QUIZ && simulation.runs.some(item => item.id === run.id))) {
+        this.simulationsService.getSimulationRun(run.id).subscribe(updatedRun => {
+          run.status = updatedRun.status;
+          run.liveQuizResult = updatedRun.liveQuizResult;
+          this.updateSelectedRun(run);
+        });
+      }
       run.stats = stats.sort((a, b) => getOrder(a) - getOrder(b));
       this.updateSelectedRun(run);
     });

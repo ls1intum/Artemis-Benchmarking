@@ -88,7 +88,7 @@ public class SimulationQueueService {
             while (true) {
                 var run = simulationRunQueue.take();
                 try {
-                    simulationExecutionService.simulateExam(run);
+                    simulationExecutionService.executeSimulation(run);
                 } catch (Exception e) {
                     log.error("Error while executing simulation run", e);
                     // Without this the run keeps its RUNNING status and the UI shows a simulation that never ends.

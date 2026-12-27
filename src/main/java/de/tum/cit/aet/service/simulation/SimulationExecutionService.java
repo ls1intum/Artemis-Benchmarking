@@ -13,6 +13,7 @@ import de.tum.cit.aet.service.CiStatusService;
 import de.tum.cit.aet.service.MailService;
 import de.tum.cit.aet.service.artemis.ArtemisConfiguration;
 import de.tum.cit.aet.service.artemis.ArtemisUserService;
+import de.tum.cit.aet.service.artemis.interaction.LiveQuizSimulation;
 import de.tum.cit.aet.service.artemis.interaction.SimulatedArtemisAdmin;
 import de.tum.cit.aet.service.artemis.interaction.SimulatedArtemisStudent;
 import de.tum.cit.aet.service.artemis.interaction.SimulatedArtemisUser;
@@ -31,6 +32,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Service for executing simulations.
@@ -111,6 +113,7 @@ public class SimulationExecutionService {
     private final LogMessageRepository logMessageRepository;
     private final MailService mailService;
     private final CiStatusService ciStatusService;
+    private final JsonMapper jsonMapper;
     private boolean doNotSleep = false;
 
     public SimulationExecutionService(
@@ -122,8 +125,10 @@ public class SimulationExecutionService {
         LogMessageRepository logMessageRepository,
         MailService mailService,
         CiStatusService ciStatusService,
-        ArtemisPasskeyService artemisPasskeyService
+        ArtemisPasskeyService artemisPasskeyService,
+        JsonMapper jsonMapper
     ) {
+        this.jsonMapper = jsonMapper;
         this.simulationWebsocketService = simulationWebsocketService;
         this.artemisConfiguration = artemisConfiguration;
         this.simulationRunRepository = simulationRunRepository;
@@ -144,7 +149,7 @@ public class SimulationExecutionService {
      * @param simulationRun the simulation run to execute
      * @throws SimulationFailedException if an error occurs while executing the simulation
      */
-    public synchronized void simulateExam(SimulationRun simulationRun) {
+    public synchronized void executeSimulation(SimulationRun simulationRun) {
         ArtemisAccountDTO accountDTO = simulationRun.getAdminAccount();
         SimulationSchedule schedule = simulationRun.getSchedule();
 
@@ -193,7 +198,7 @@ public class SimulationExecutionService {
             Course course;
 
             // Create course if necessary
-            if (simulation.getMode() == Simulation.Mode.CREATE_COURSE_AND_EXAM) {
+            if (simulation.getMode() == Simulation.Mode.CREATE_COURSE_AND_EXAM || simulation.getMode() == Simulation.Mode.LIVE_QUIZ) {
                 course = createCourse(admin, simulationRun);
                 courseId = course.getId();
                 logAndSend(false, simulationRun, "Successfully created course. Course ID: %d", courseId);
@@ -208,6 +213,10 @@ public class SimulationExecutionService {
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }
+                }
+                if (simulation.getMode() == Simulation.Mode.LIVE_QUIZ) {
+                    simulateLiveQuiz(simulationRun, admin, courseId, students);
+                    return;
                 }
             } else {
                 logAndSend(false, simulationRun, "Using existing course.");
@@ -750,6 +759,17 @@ public class SimulationExecutionService {
             }
 
             SimulatedArtemisStudent[] users = new SimulatedArtemisStudent[artemisUsers.size()];
+            if (simulation.getMode() == Simulation.Mode.LIVE_QUIZ) {
+                if (users.length != simulation.getNumberOfUsers()) {
+                    throw new SimulationFailedException(
+                        "Expected " + simulation.getNumberOfUsers() + " student accounts but found " + users.length
+                    );
+                }
+                var url = artemisConfiguration.getUrl(simulation.getServer());
+                Arrays.setAll(users, index -> new SimulatedArtemisStudent(url, artemisUsers.get(index), artemisUserService));
+                return users;
+            }
+            artemisUserService.prepareExamKeys(artemisUsers);
             int onlineIde, password, token, ssh;
             onlineIde = password = token = ssh = 0;
 
@@ -856,7 +876,10 @@ public class SimulationExecutionService {
      * @param examId        the ID of the exam to cleanup
      */
     private void cleanupAsync(SimulatedArtemisAdmin admin, SimulationRun simulationRun, long courseId, long examId) {
-        if (Thread.currentThread().isInterrupted() || admin == null) {
+        if (
+            admin == null ||
+            (Thread.currentThread().isInterrupted() && simulationRun.getSimulation().getMode() != Simulation.Mode.LIVE_QUIZ)
+        ) {
             return;
         }
         new Thread(() -> cleanup(admin, simulationRun, courseId, examId)).start();
@@ -889,8 +912,10 @@ public class SimulationExecutionService {
         // Scoped to this run's own course. Cleanup used to cancel every queued and running build job on the instance,
         // which is indefensible on a shared server: a benchmark tidying up after itself would throw away work that
         // belongs to whoever else is using that Artemis.
-        cancelBuildJobsOfCourse(admin, simulationRun, courseId);
-        if (!doNotSleep) {
+        if (mode != Simulation.Mode.LIVE_QUIZ) {
+            cancelBuildJobsOfCourse(admin, simulationRun, courseId);
+        }
+        if (mode != Simulation.Mode.LIVE_QUIZ && !doNotSleep) {
             try {
                 sleep(1_000 * 10);
             } catch (InterruptedException e) {
@@ -904,7 +929,7 @@ public class SimulationExecutionService {
                 logAndSend(false, simulationRun, "Deleting exam...");
                 admin.deleteExam(courseId, examId);
                 logAndSend(false, simulationRun, "Successfully deleted exam.");
-            } else if (mode == Simulation.Mode.CREATE_COURSE_AND_EXAM) {
+            } else if (mode == Simulation.Mode.CREATE_COURSE_AND_EXAM || mode == Simulation.Mode.LIVE_QUIZ) {
                 logAndSend(false, simulationRun, "Deleting course...");
                 admin.deleteCourse(courseId);
                 logAndSend(false, simulationRun, "Successfully deleted course.");
@@ -956,7 +981,7 @@ public class SimulationExecutionService {
     /**
      * Marks a run as failed after an error that escaped the run's own handling.
      * <p>
-     * Everything {@link #simulateExam} expects to go wrong is caught and reported inside it. Anything that is not
+     * Everything {@link #executeSimulation} expects to go wrong is caught and reported inside it. Anything that is not
      * leaves the status untouched, so the run stays RUNNING and the queue looks busy for ever: exactly the stall that
      * had to be fixed once already for cancelled build jobs. The queue calls this so an unexpected error ends the run
      * visibly instead.
@@ -1009,6 +1034,40 @@ public class SimulationExecutionService {
         simulationWebsocketService.sendSimulationResult(simulationRun);
         if (simulationRun.getSchedule() != null) {
             mailService.sendRunResultMail(simulationRun, simulationRun.getSchedule());
+        }
+    }
+
+    private void simulateLiveQuiz(SimulationRun run, SimulatedArtemisAdmin admin, long courseId, SimulatedArtemisStudent[] students) {
+        try {
+            var quiz = new LiveQuizSimulation(jsonMapper, students, maxConcurrency, message -> logAndSend(false, run, "%s", message));
+            var outcome = quiz.run(run, admin, courseId);
+            var result = outcome.result();
+            run.setLiveQuizResult(result);
+            simulationResultService.calculateAndSaveResult(run, outcome.requests());
+            logAndSend(
+                !result.complete(),
+                run,
+                "Quiz %d delivered %d/%d valid results. Starts %d, submitted %d, incorrect %d, duplicates %d, disconnected %d.",
+                result.quizId(),
+                result.valid(),
+                result.expected(),
+                result.started(),
+                result.submitted(),
+                result.incorrect(),
+                result.duplicates(),
+                result.disconnected()
+            );
+            if (result.complete()) {
+                finishSimulationRun(run);
+                sendRunResult(run);
+            } else {
+                failSimulationRun(run);
+                simulationWebsocketService.sendSimulationResult(run);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            cleanupAsync(admin, run, courseId, 0);
         }
     }
 

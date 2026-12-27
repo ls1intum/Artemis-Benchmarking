@@ -50,17 +50,19 @@ public record CourseCreateDTO(
      * @return a new {@link CourseCreateDTO} for benchmarking.
      */
     public static CourseCreateDTO forBenchmarking(String title, String shortName) {
+        var now = ZonedDateTime.now();
         return new CourseCreateDTO(
             title,
             shortName,
             null,
+            "Benchmark",
             null,
             null,
             null,
             null,
-            null,
-            null,
-            null,
+            now.minusDays(1),
+            // Preparation schedules the exam end five days ahead. Allow time for setup.
+            now.plusDays(7),
             null,
             null,
             null,

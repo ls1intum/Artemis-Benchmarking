@@ -4,6 +4,7 @@ import jakarta.websocket.ContainerProvider;
 import jakarta.websocket.WebSocketContainer;
 import java.lang.reflect.Type;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -107,23 +108,33 @@ public class SimulatedArtemisWebsocket {
             return;
         }
         try {
-            session.subscribe(
-                destination,
-                new StompFrameHandler() {
-                    @Override
-                    public Type getPayloadType(StompHeaders headers) {
-                        return byte[].class;
-                    }
-
-                    @Override
-                    public void handleFrame(StompHeaders headers, Object payload) {
-                        // Load test only: we do not process the (gzip-compressed) broker messages.
-                    }
-                }
-            );
+            subscribe(destination, ignored -> {});
         } catch (Exception e) {
             log.debug("Websocket subscribe to {} failed: {}", destination, e.getMessage());
         }
+    }
+
+    /**
+     * Subscribe and propagate setup errors to the simulation.
+     *
+     * @param destination STOMP topic
+     * @param receiver handles each message body on arrival
+     */
+    public void subscribe(String destination, Consumer<byte[]> receiver) {
+        session.subscribe(
+            destination,
+            new StompFrameHandler() {
+                @Override
+                public Type getPayloadType(StompHeaders headers) {
+                    return byte[].class;
+                }
+
+                @Override
+                public void handleFrame(StompHeaders headers, Object payload) {
+                    receiver.accept((byte[]) payload);
+                }
+            }
+        );
     }
 
     /**
