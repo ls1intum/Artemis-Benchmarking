@@ -11,6 +11,7 @@ import de.tum.cit.aet.repository.LogMessageRepository;
 import de.tum.cit.aet.repository.SimulationRunRepository;
 import de.tum.cit.aet.service.CiStatusService;
 import de.tum.cit.aet.service.MailService;
+import de.tum.cit.aet.service.PrometheusService;
 import de.tum.cit.aet.service.artemis.ArtemisConfiguration;
 import de.tum.cit.aet.service.artemis.ArtemisUserService;
 import de.tum.cit.aet.service.artemis.interaction.LiveQuizSimulation;
@@ -114,6 +115,7 @@ public class SimulationExecutionService {
     private final MailService mailService;
     private final CiStatusService ciStatusService;
     private final JsonMapper jsonMapper;
+    private final PrometheusService prometheusService;
     private boolean doNotSleep = false;
 
     public SimulationExecutionService(
@@ -126,8 +128,10 @@ public class SimulationExecutionService {
         MailService mailService,
         CiStatusService ciStatusService,
         ArtemisPasskeyService artemisPasskeyService,
-        JsonMapper jsonMapper
+        JsonMapper jsonMapper,
+        PrometheusService prometheusService
     ) {
+        this.prometheusService = prometheusService;
         this.jsonMapper = jsonMapper;
         this.simulationWebsocketService = simulationWebsocketService;
         this.artemisConfiguration = artemisConfiguration;
@@ -1039,7 +1043,9 @@ public class SimulationExecutionService {
 
     private void simulateLiveQuiz(SimulationRun run, SimulatedArtemisAdmin admin, long courseId, SimulatedArtemisStudent[] students) {
         try {
-            var quiz = new LiveQuizSimulation(jsonMapper, students, maxConcurrency, message -> logAndSend(false, run, "%s", message));
+            var quiz = new LiveQuizSimulation(jsonMapper, prometheusService, students, maxConcurrency, message ->
+                logAndSend(false, run, "%s", message)
+            );
             var outcome = quiz.run(run, admin, courseId);
             var result = outcome.result();
             run.setLiveQuizResult(result);

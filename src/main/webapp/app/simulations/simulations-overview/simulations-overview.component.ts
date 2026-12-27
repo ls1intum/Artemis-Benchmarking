@@ -1,3 +1,4 @@
+import { QuizProfileComponent } from '../../layouts/quiz-profile/quiz-profile.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Mode, Simulation } from '../../entities/simulation/simulation';
 import { SimulationsService } from '../simulations.service';
@@ -38,6 +39,7 @@ export function sortSimulations(simulations: Simulation[]): Simulation[] {
     ResultBoxComponent,
     DatePipe,
     SimulationDetailsComponent,
+    QuizProfileComponent,
   ],
 })
 export default class SimulationsOverviewComponent implements OnInit {

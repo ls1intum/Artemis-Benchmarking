@@ -78,6 +78,10 @@ public class SimulationResource {
         run.setSimulation(null);
         run.setLogMessages(null);
         run.setStats(null);
+        // Per-second resources are returned only with the selected run.
+        if (run.getLiveQuizResult() != null) {
+            run.setLiveQuizResult(run.getLiveQuizResult().withProfile(null));
+        }
     }
 
     /**

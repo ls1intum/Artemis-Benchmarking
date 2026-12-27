@@ -4,6 +4,7 @@ import de.tum.cit.aet.domain.LiveQuizResult;
 import de.tum.cit.aet.domain.RequestStat;
 import de.tum.cit.aet.domain.RequestType;
 import de.tum.cit.aet.domain.SimulationRun;
+import de.tum.cit.aet.service.PrometheusService;
 import de.tum.cit.aet.service.artemis.interaction.LiveQuizProtocol.*;
 import de.tum.cit.aet.service.simulation.SimulationFailedException;
 import de.tum.cit.aet.util.SimulationConcurrency;
@@ -25,6 +26,7 @@ public final class LiveQuizSimulation {
 
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
     private final JsonMapper mapper;
+    private final PrometheusService prometheusService;
     private final SimulatedArtemisStudent[] students;
     private final SimulatedArtemisWebsocket[] sockets;
     private final LiveQuizDelivery[] deliveries;
@@ -32,8 +34,15 @@ public final class LiveQuizSimulation {
     private final int concurrency;
     private final ConcurrentLinkedQueue<RequestStat> stats = new ConcurrentLinkedQueue<>();
 
-    public LiveQuizSimulation(JsonMapper mapper, SimulatedArtemisStudent[] students, int maxConcurrency, Consumer<String> progress) {
+    public LiveQuizSimulation(
+        JsonMapper mapper,
+        PrometheusService prometheusService,
+        SimulatedArtemisStudent[] students,
+        int maxConcurrency,
+        Consumer<String> progress
+    ) {
         this.mapper = mapper;
+        this.prometheusService = prometheusService;
         this.students = students;
         this.progress = progress;
         concurrency = SimulationConcurrency.concurrencyFor(students.length, maxConcurrency);
@@ -68,8 +77,11 @@ public final class LiveQuizSimulation {
         if (quiz == null || quiz.quizQuestions().size() != settings.getQuizQuestionCount()) {
             throw new SimulationFailedException("Unexpected quiz configuration");
         }
+        LiveQuizResult result;
+        QuizTimeline timeline;
         try {
             progress.accept("Signing in students for quiz " + quiz.id());
+            timeline = new QuizTimeline();
             phase("login", 12, index -> {
                 var student = students[index];
                 stats.addAll(student.login(false));
@@ -77,9 +89,12 @@ public final class LiveQuizSimulation {
                     throw new SimulationFailedException("Student login failed");
                 }
             });
+            timeline.finish("Login", RequestType.AUTHENTICATION, stats);
             progress.accept("Joining the quiz and subscribing to private results");
             phase("join", 18, index -> join(index, quiz));
+            timeline.finish("Join", RequestType.QUIZ_JOIN, stats);
             phase("connect", 16, index -> connect(index, courseId, quiz.id()));
+            timeline.finish("WebSocket", RequestType.WEBSOCKET, stats);
             // The simple broker has no subscription receipts. Let both subscriptions settle before starting.
             Thread.sleep(2500);
             if (Arrays.stream(sockets).anyMatch(socket -> !socket.isConnected())) {
@@ -107,19 +122,23 @@ public final class LiveQuizSimulation {
             long graceMs = Duration.between(end, dates.dueDate()).toMillis();
             progress.accept("Quiz started. Submitting answers before " + end);
             Thread.sleep(2300);
+            timeline.finish("Start and settle", System.nanoTime());
             try {
                 submit(quiz.id(), seconds, countdown);
             } catch (SimulationFailedException failed) {
                 // Keep measuring successful submissions. Missing acknowledgements make the run fail.
                 progress.accept(failed.getMessage());
             }
+            timeline.finish("Submissions", RequestType.QUIZ_SUBMIT, stats);
+            timeline.finish("Remaining countdown", countdown);
+            timeline.finish("Grace period", clock.toNanos(dates.dueDate()));
             progress.accept("Waiting for natural expiry and private WebSocket results");
             TimeUnit.NANOSECONDS.sleep(countdown - System.nanoTime());
             for (int i = 0; i < students.length; i++) {
                 deliveries[i].connectedAtDeadline = sockets[i].isConnected();
             }
             collect(clock.toNanos(dates.dueDate().plusSeconds(180)));
-            var result = LiveQuizDelivery.summarize(
+            result = LiveQuizDelivery.summarize(
                 courseId,
                 quiz.id(),
                 Arrays.asList(deliveries),
@@ -127,10 +146,12 @@ public final class LiveQuizSimulation {
                 graceMs,
                 TimeUnit.NANOSECONDS.toMillis(clock.roundTrip())
             );
-            return new Outcome(result, List.copyOf(stats));
+            timeline.delivery(result, countdown, System.nanoTime());
         } finally {
             Arrays.stream(sockets).filter(Objects::nonNull).forEach(SimulatedArtemisWebsocket::disconnect);
         }
+        var profile = prometheusService.quizProfile(settings.getServer(), timeline.phases());
+        return new Outcome(result.withProfile(profile), List.copyOf(stats));
     }
 
     private void join(int index, Quiz quiz) {

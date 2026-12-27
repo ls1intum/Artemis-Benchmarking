@@ -1,10 +1,13 @@
 package de.tum.cit.aet.service;
 
+import de.tum.cit.aet.domain.QuizProfile;
 import de.tum.cit.aet.domain.SimulationRun;
 import de.tum.cit.aet.prometheus.Metric;
 import de.tum.cit.aet.prometheus.MetricValue;
 import de.tum.cit.aet.prometheus.QueryResponse;
 import de.tum.cit.aet.service.artemis.ArtemisConfiguration;
+import de.tum.cit.aet.util.ArtemisServer;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -12,6 +15,7 @@ import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +38,9 @@ public class PrometheusService {
 
     @Value("${prometheus.resolution}")
     private int resolution;
+
+    @Value("${prometheus.quiz-servers:}")
+    private List<String> quizServers;
 
     private WebClient webClient;
     private final ArtemisConfiguration artemisConfiguration;
@@ -165,6 +172,49 @@ public class PrometheusService {
             })
         );
         return values;
+    }
+
+    /**
+     * Fetch the dedicated one-second series once, after all timed quiz operations. Monitoring is optional.
+     *
+     * @param server target selected for this run
+     * @param phases observed phase boundaries
+     * @return the profile, including timings even when monitoring is unavailable
+     */
+    public QuizProfile quizProfile(ArtemisServer server, List<QuizProfile.Phase> phases) {
+        if (!quizServers.contains(server.name())) {
+            return new QuizProfile(phases, Map.of(), "Resource monitoring is not configured for this server.");
+        }
+        try {
+            if (webClient == null) {
+                setupWebclient();
+            }
+            long end = phases.getLast().endMs();
+            long seconds = Math.ceilDiv(end - phases.getFirst().startMs(), 1000L) + 2;
+            String query = """
+            {job=~"artemis-quiz-host|artemis-quiz-jvm",server="%s",node!="",
+             __name__=~"node_cpu_seconds_total|node_memory_Mem(Total|Available)_bytes|jvm_memory_(used|max)_bytes|jvm_gc_pause_seconds_(sum|count)|hikaricp_connections_(active|max|pending)"}[%ds]
+            """.formatted(server.name(), seconds);
+            var response = webClient
+                .mutate()
+                .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(16 * 1024 * 1024))
+                .build()
+                .get()
+                .uri(builder ->
+                    builder
+                        .path("/api/v1/query")
+                        .queryParam("query", "{q}")
+                        .queryParam("time", "{t}")
+                        .build(query, end / 1000.0)
+                )
+                .retrieve()
+                .bodyToMono(QueryResponse.class)
+                .block(Duration.ofSeconds(5));
+            return QuizResourceSamples.collect(phases, response.getData().getResult());
+        } catch (RuntimeException ex) {
+            log.warn("Quiz metrics unavailable for {} ({})", server, ex.getClass().getSimpleName());
+            return new QuizProfile(phases, Map.of(), "Prometheus metrics could not be loaded.");
+        }
     }
 
     private String asPrometheusTimestamp(ZonedDateTime dateTime) {

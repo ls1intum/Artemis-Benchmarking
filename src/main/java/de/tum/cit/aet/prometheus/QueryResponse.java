@@ -1,5 +1,7 @@
 package de.tum.cit.aet.prometheus;
 
+import java.util.Map;
+
 public class QueryResponse {
 
     private String status;
@@ -40,7 +42,16 @@ public class QueryResponse {
 
     public static class Result {
 
+        private Map<String, String> metric;
         private Object[][] values;
+
+        public Map<String, String> getMetric() {
+            return metric;
+        }
+
+        public void setMetric(Map<String, String> metric) {
+            this.metric = metric;
+        }
 
         public Result() {}
 

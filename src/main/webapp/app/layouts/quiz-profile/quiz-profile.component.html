@@ -1,0 +1,123 @@
+<section class="card mb-3" aria-label="Quiz phases and resources">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h4 class="mb-0">Quiz phases and resources</h4>
+    @if (nodes().length) {
+      <select
+        #selector
+        class="form-select form-select-sm w-auto"
+        aria-label="Resource node"
+        [value]="node()"
+        (change)="node.set(selector.value)"
+      >
+        @for (name of nodes(); track name) {
+          <option [value]="name">{{ name }}</option>
+        }
+      </select>
+    }
+  </div>
+  <div class="card-body">
+    @if (profile().notice) {
+      <p class="text-body-secondary">{{ profile().notice }}</p>
+    }
+    <div class="table-responsive">
+      <table class="table table-sm align-middle text-end">
+        <thead>
+          <tr>
+            <th scope="col" class="text-start">Phase</th>
+            <th scope="col">Duration (s)</th>
+            <th scope="col">p50 (ms)</th>
+            <th scope="col">p95 (ms)</th>
+            @if (host()) {
+              <th scope="col">CPU</th>
+              <th scope="col">RAM (MiB)</th>
+            }
+            @if (jvm()) {
+              <th scope="col">Heap / max (MiB)</th>
+              <th scope="col">GC pauses / ms</th>
+              <th scope="col">DB active / max</th>
+              <th scope="col">Waiting</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.phase.name) {
+            <tr>
+              <th scope="row" class="text-start">{{ row.phase.name }}</th>
+              <td>{{ (row.phase.endMs - row.phase.startMs) / 1000 | number: '1.3-3' }}</td>
+              <td>{{ row.phase.requests?.p50 ?? '—' }}</td>
+              <td>{{ row.phase.requests?.p95 ?? '—' }}</td>
+              @if (host()) {
+                <td>{{ row.cpu === undefined ? '—' : (row.cpu | number: '1.1-1') + '%' }}</td>
+                <td>{{ mib(row.memory) }}</td>
+              }
+              @if (jvm()) {
+                <td>{{ row.heap === undefined ? '—' : mib(row.heap) + ' / ' + mib(row.heapMax) }}</td>
+                <td>{{ row.pauses === undefined ? '—' : row.pauses + ' / ' + (row.gc | number: '1.0-1') }}</td>
+                <td>{{ row.active === undefined ? '—' : row.active + ' / ' + (row.capacity ?? '—') }}</td>
+                <td>{{ row.pending ?? '—' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="text-body-secondary mb-0">
+      Duration covers the whole cohort. Percentiles cover individual requests. Artemis sends results between grading batches, so grading and
+      delivery overlap.
+    </p>
+    @if (nodes().length) {
+      <p class="text-body-secondary mt-2">
+        Resource columns show peaks for the selected node.
+        @if (jvm()) {
+          GC shows total pauses and milliseconds.
+        }
+        One-second intervals are assigned by scrape time and can cross phase boundaries. A dash means no measurement.
+      </p>
+      <details>
+        <summary>One-second samples · {{ node() }}</summary>
+        <div class="table-responsive mt-2" style="max-height: 24rem">
+          <table class="table table-sm text-end">
+            <thead class="sticky-top table-light">
+              <tr>
+                <th scope="col" class="text-start">Local time</th>
+                <th scope="col" class="text-start">Phase</th>
+                @if (host()) {
+                  <th scope="col">CPU</th>
+                  <th scope="col">RAM (MiB)</th>
+                }
+                @if (jvm()) {
+                  <th scope="col">Heap (MiB)</th>
+                  <th scope="col">GC pauses</th>
+                  <th scope="col">GC (ms)</th>
+                  <th scope="col">DB active</th>
+                  <th scope="col">Waiting</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.phase.name) {
+                @for (sample of row.samples; track $index) {
+                  <tr>
+                    <th scope="row" class="text-start">{{ sample.timeMs | date: 'HH:mm:ss.SSS' }}</th>
+                    <td class="text-start">{{ row.phase.name }}</td>
+                    @if (host()) {
+                      <td>{{ sample.cpuPercent === undefined ? '—' : (sample.cpuPercent | number: '1.1-1') + '%' }}</td>
+                      <td>{{ mib(sample.memoryBytes) }}</td>
+                    }
+                    @if (jvm()) {
+                      <td>{{ mib(sample.heapBytes) }}</td>
+                      <td>{{ sample.gcCount ?? '—' }}</td>
+                      <td>{{ (sample.gcPauseMs | number: '1.0-1') ?? '—' }}</td>
+                      <td>{{ sample.active ?? '—' }}</td>
+                      <td>{{ sample.pending ?? '—' }}</td>
+                    }
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    }
+  </div>
+</section>
