@@ -61,7 +61,8 @@ public record CourseCreateDTO(
             null,
             null,
             now.minusDays(1),
-            now.plusDays(1),
+            // Preparation schedules the exam end five days ahead. Allow time for setup.
+            now.plusDays(7),
             null,
             null,
             null,

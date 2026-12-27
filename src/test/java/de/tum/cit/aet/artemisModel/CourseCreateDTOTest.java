@@ -3,7 +3,9 @@ package de.tum.cit.aet.artemisModel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.ZonedDateTime;
 import org.junit.jupiter.api.Test;
 
 class CourseCreateDTOTest {
@@ -40,7 +42,8 @@ class CourseCreateDTOTest {
         assertNull(dto.teachingAssistantGroupName());
         assertNull(dto.editorGroupName());
         assertNull(dto.instructorGroupName());
-        assertEquals(dto.startDate().plusDays(2), dto.endDate());
+        assertTrue(dto.startDate().isBefore(ZonedDateTime.now()));
+        assertTrue(dto.endDate().isAfter(ZonedDateTime.now().plusDays(5)));
         assertNull(dto.enrollmentStartDate());
         assertNull(dto.enrollmentEndDate());
         assertNull(dto.unenrollmentEndDate());
