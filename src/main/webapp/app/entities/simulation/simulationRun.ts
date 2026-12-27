@@ -58,6 +58,7 @@ export interface LiveQuizResult {
   clockRoundTripMs: number;
   fromCountdown: QuizLatency | null;
   fromDueDate: QuizLatency | null;
+  profile?: QuizProfile | null;
 }
 
 export enum Status {
@@ -66,4 +67,30 @@ export enum Status {
   FINISHED = 'FINISHED',
   FAILED = 'FAILED',
   CANCELLED = 'CANCELLED',
+}
+
+export interface QuizProfile {
+  phases: QuizPhase[];
+  nodes?: Record<string, ResourceSample[]>;
+  notice?: string;
+}
+
+export interface QuizPhase {
+  name: string;
+  startMs: number;
+  endMs: number;
+  requests?: QuizLatency | null;
+}
+
+export interface ResourceSample {
+  timeMs: number;
+  cpuPercent?: number;
+  memoryBytes?: number;
+  heapBytes?: number;
+  heapMaxBytes?: number;
+  gcCount?: number;
+  gcPauseMs?: number;
+  active?: number;
+  maxConnections?: number;
+  pending?: number;
 }

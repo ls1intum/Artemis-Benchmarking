@@ -56,7 +56,7 @@ class MailServiceIT {
         run.setId(1L);
         var countdown = new LiveQuizResult.Latency(5321, 5321, 5321, 5321, 5321);
         var due = new LiveQuizResult.Latency(321, 321, 321, 321, 321);
-        run.setLiveQuizResult(new LiveQuizResult(1, 2, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 5000, 2, countdown, due));
+        run.setLiveQuizResult(new LiveQuizResult(1, 2, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 5000, 2, countdown, due, null));
         var context = new Context();
         context.setVariable("run", run);
         context.setVariable("subscriber", new ScheduleSubscriber());

@@ -128,7 +128,8 @@ final class LiveQuizDelivery {
             graceMs,
             roundTripMs,
             LiveQuizResult.Latency.of(samples),
-            LiveQuizResult.Latency.of(afterDueDate)
+            LiveQuizResult.Latency.of(afterDueDate),
+            null
         );
     }
 }

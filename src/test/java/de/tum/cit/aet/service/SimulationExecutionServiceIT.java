@@ -232,7 +232,7 @@ public class SimulationExecutionServiceIT {
         simulation.setQuizDurationSeconds(55);
         var run = new SimulationRun();
         run.setSimulation(simulation);
-        var result = new LiveQuizResult(1, 2, 3, 3, 3, 3, 0, 3, 0, 0, 0, 0, 0, 0, 5000, 2, null, null);
+        var result = new LiveQuizResult(1, 2, 3, 3, 3, 3, 0, 3, 0, 0, 0, 0, 0, 0, 5000, 2, null, null, null);
         when(artemisConfiguration.getCleanup(TS1)).thenReturn(true);
 
         try (

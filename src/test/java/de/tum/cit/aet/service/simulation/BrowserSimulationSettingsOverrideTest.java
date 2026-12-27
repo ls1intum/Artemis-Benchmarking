@@ -18,7 +18,19 @@ class BrowserSimulationSettingsOverrideTest {
     private static final int SERVER_DEFAULT = 100;
 
     private BrowserSimulationSettings settingsFor(Integer simulationOverride) {
-        SimulationExecutionService service = new SimulationExecutionService(null, null, null, null, null, null, null, null, null, null);
+        SimulationExecutionService service = new SimulationExecutionService(
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        );
         ReflectionTestUtils.setField(service, "staticResourcesEnabled", true);
         ReflectionTestUtils.setField(service, "coldCachePercentage", SERVER_DEFAULT);
         ReflectionTestUtils.setField(service, "maxAssets", BrowserSimulationSettings.DEFAULT_MAX_ASSETS);

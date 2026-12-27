@@ -400,6 +400,22 @@ The runner can restore disconnected sockets during setup. Once the quiz starts, 
 
 ![Delivery times from a local 1,000-student quiz](docs/live-quiz-results.png)
 
+#### Measuring resources during a quiz
+
+**Quiz phases and resources** shows how long the cohort spent signing in, joining, opening WebSockets, submitting and receiving results. Request percentiles measure individual calls. A student with a cached session can pass the access check without sending a password request, so compare runs with similar authentication counts.
+
+The first verified result marks the end of the wait for the first graded batch. Artemis sends results as each batch finishes. The time from first to last receipt therefore includes both further grading and WebSocket delivery. Neither interval measures grading in isolation. The duplicate check follows the last verified receipt.
+
+To store per-node resource samples alongside new quiz results, use a Prometheus server that can already read the selected hosts.
+
+1. Add the two jobs from [the quiz scrape configuration](src/main/docker/prometheus/quiz.yml) to the benchmark monitoring instance. Set the target addresses and use the same unique `node` label for a host and its Artemis process. Use the exact Benchmarking server name as `server` (for example `STAGING`). A database or broker host only needs the host job. Keep both machines' clocks synchronized.
+2. Point `prometheus.api-url` and `prometheus.auth-token` at that instance and set `prometheus.quiz-servers` to a comma-separated list such as `LOCAL,STAGING`. It defaults to empty. Verify the jobs are up and scraping once a second before starting the quiz. The existing dashboard resolution does not change the scrape interval.
+3. Select the finished run and choose a node. Expand **One-second samples** for the original timestamps. The report shows peak busy CPU across all cores (excluding idle, I/O wait and steal), used RAM (total minus available), heap and database pool gauges. GC counts and pause times are differences of cumulative counters, summed per phase.
+
+Host and JVM scrapes can occur at different times. Each measurement belongs to the phase containing its scrape timestamp. A short phase can fall between scrapes. Missing values appear as dashes. Benchmarking skips gaps and coarse samples, never fills them by repeating older values, and keeps phase timings if Prometheus is unavailable. The query runs once after the sockets close. The run stores measurements without credentials, student identifiers or raw Prometheus labels other than node names.
+
+![JVM and connection pool measurements from a local 1,000-student quiz](docs/quiz-resources.png)
+
 ### Running a Simulation
 
 To run a simulation, find the simulation in the list of simulations and click the "Start Run" button. The new run will be added to the list of runs of the simulation.

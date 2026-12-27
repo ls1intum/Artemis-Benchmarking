@@ -130,6 +130,9 @@
             </div>
           </div>
         </section>
+        @if (quiz.profile; as profile) {
+          <quiz-profile [profile]="profile" />
+        }
       }
       @if (!selectedRun.ciStatus) {
         <div ngbAccordion class="mb-3">

@@ -21,8 +21,38 @@ public record LiveQuizResult(
     long graceMs,
     long clockRoundTripMs,
     Latency fromCountdown,
-    Latency fromDueDate
+    Latency fromDueDate,
+    QuizProfile profile
 ) {
+    /**
+     * Attach optional measurements after closing student connections, or omit them in the simulation overview.
+     * @param measurements per-run details, or null for a compact response
+     * @return the same delivery measurements with the requested level of detail
+     */
+    public LiveQuizResult withProfile(QuizProfile measurements) {
+        return new LiveQuizResult(
+            courseId,
+            quizId,
+            expected,
+            joined,
+            started,
+            submitted,
+            restoredBeforeStart,
+            connectedAtDeadline,
+            received,
+            valid,
+            duplicates,
+            incorrect,
+            disconnected,
+            withinTenSeconds,
+            graceMs,
+            clockRoundTripMs,
+            fromCountdown,
+            fromDueDate,
+            measurements
+        );
+    }
+
     /** @return whether the full cohort submitted and received exactly one correct result each */
     public boolean complete() {
         return (
